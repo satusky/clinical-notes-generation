@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clinical Notes Generation - Codebase Review</title>
+  <style>
+    :root {
+      --ink: #17231f;
+      --muted: #5b6b64;
+      --paper: #f4f1e8;
+      --panel: #fffdf7;
+      --line: #d8d3c5;
+      --accent: #0e6655;
+      --critical: #9f2d26;
+      --high: #b55c13;
+      --medium: #916f08;
+      --low: #3e6b83;
+      --good: #28734f;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header {
+      padding: 4.5rem max(1.5rem, calc((100vw - 1120px) / 2));
+      color: #f9f6ec;
+      background: linear-gradient(130deg, #123b33, #0e6655 62%, #177b66);
+    }
+    header p { max-width: 760px; color: #d8eee6; }
+    h1, h2, h3 { line-height: 1.2; }
+    h1 { margin: 0 0 1rem; font-size: clamp(2.1rem, 5vw, 4.2rem); letter-spacing: -0.04em; }
+    h2 { margin-top: 0; font-size: 1.75rem; }
+    h3 { margin-bottom: .45rem; font-size: 1.1rem; }
+    a { color: var(--accent); }
+    code {
+      padding: .12rem .32rem;
+      border-radius: 4px;
+      color: #174a40;
+      background: #e7f0eb;
+      font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+    .meta { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.4rem; }
+    .meta span { padding: .35rem .7rem; border: 1px solid #70a99a; border-radius: 999px; font-size: .85rem; }
+    main { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; padding: 2rem 0 5rem; }
+    section, nav {
+      margin: 1.25rem 0;
+      padding: clamp(1.25rem, 3vw, 2.2rem);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 10px 35px rgba(36, 44, 38, .05);
+    }
+    nav ul { columns: 2; padding-left: 1.2rem; }
+    .summary-grid, .roadmap { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; }
+    .metric { padding: 1rem; border-radius: 10px; color: white; }
+    .metric strong { display: block; font-size: 2rem; }
+    .critical { background: var(--critical); }
+    .high { background: var(--high); }
+    .medium { background: var(--medium); }
+    .low { background: var(--low); }
+    .finding { margin: 1.1rem 0; padding: 1.2rem; border: 1px solid var(--line); border-left-width: 6px; border-radius: 8px; }
+    .finding.critical-border { border-left-color: var(--critical); }
+    .finding.high-border { border-left-color: var(--high); }
+    .finding.medium-border { border-left-color: var(--medium); }
+    .finding.low-border { border-left-color: var(--low); }
+    .badge { display: inline-block; margin-right: .45rem; padding: .14rem .5rem; border-radius: 999px; color: white; font-size: .72rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+    .evidence { margin: .65rem 0; padding: .75rem 1rem; border-radius: 7px; background: #f1eee5; }
+    .finding p:last-child { margin-bottom: 0; }
+    .roadmap { grid-template-columns: repeat(2, 1fr); }
+    .roadmap article { padding: 1rem; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+    th, td { padding: .7rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+    .pass { color: var(--good); font-weight: 700; }
+    .fail { color: var(--critical); font-weight: 700; }
+    .note { padding: .8rem 1rem; border-left: 4px solid var(--accent); background: #eaf3ee; }
+    footer { padding: 1.5rem; color: var(--muted); text-align: center; }
+    @media (max-width: 760px) {
+      nav ul { columns: 1; }
+      .summary-grid, .roadmap { grid-template-columns: 1fr; }
+      section, nav { border-radius: 8px; }
+      .table-wrap { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Codebase Review</h1>
+    <p>Clinical Notes Generation: correctness, safety, security, maintainability, packaging, and test coverage review.</p>
+    <div class="meta">
+      <span>Reviewed 24 July 2026</span>
+      <span>Python 3.11+</span>
+      <span>76 tests passing</span>
+      <span>Repository-wide static inspection</span>
+    </div>
+  </header>
+
+  <main>
+    <nav aria-label="Report contents">
+      <h2>Contents</h2>
+      <ul>
+        <li><a href="#executive-summary">Executive summary</a></li>
+        <li><a href="#critical">Critical findings</a></li>
+        <li><a href="#high">High-priority findings</a></li>
+        <li><a href="#medium">Medium-priority findings</a></li>
+        <li><a href="#low">Lower-priority findings</a></li>
+        <li><a href="#strengths">Strengths</a></li>
+        <li><a href="#verification">Verification results</a></li>
+        <li><a href="#roadmap">Recommended roadmap</a></li>
+        <li><a href="#scope">Scope and limitations</a></li>
+      </ul>
+    </nav>
+
+    <section id="executive-summary">
+      <h2>Executive Summary</h2>
+      <p>The project has a clear multi-agent structure, typed domain models, provider abstraction, useful partial-progress persistence, and a healthy fast unit-test baseline. It is a credible prototype. It is not yet safe for clinical use or reliable high-volume dataset production.</p>
+      <p>The central design promise, preventing diagnosis and future-history leakage into generated notes, is enforced mainly through prompts. Diagnosis-rich data is sent to the same model that is asked to remove it, and no deterministic post-generation validator proves that forbidden information is absent. This must be corrected before the output can be treated as blinded clinical documentation.</p>
+      <div class="summary-grid" aria-label="Finding counts">
+        <div class="metric critical"><strong>3</strong>Critical</div>
+        <div class="metric high"><strong>7</strong>High</div>
+        <div class="metric medium"><strong>8</strong>Medium</div>
+        <div class="metric low"><strong>4</strong>Low</div>
+      </div>
+      <p class="note"><strong>Disposition:</strong> suitable for controlled synthetic-data experimentation after the critical information-barrier defects are fixed. Do not use with protected health information or for clinical decision-making in the current state.</p>
+    </section>
+
+    <section id="critical">
+      <h2>Critical Findings</h2>
+
+      <article class="finding critical-border">
+        <h3><span class="badge critical">C1</span>The diagnosis information barrier is not deterministic</h3>
+        <div class="evidence"><code>src/clinical_notes/agents/coordinator.py:40-65</code><br><code>src/clinical_notes/prompts/coordinator.py:32-69</code><br><code>src/clinical_notes/agents/scribe.py:34-60</code></div>
+        <p><strong>Observed:</strong> the coordinator gives an LLM diagnosis-rich case and visit content, then asks it to return a filtered scenario. The scribe also receives diagnostic context and is instructed to ignore prohibited knowledge. A model can repeat, paraphrase, or infer the diagnosis despite those instructions.</p>
+        <p><strong>Impact:</strong> notes may contain target diagnoses, later-test results, or future treatment knowledge. This defeats the project's core blinding guarantee and can contaminate evaluations or generated datasets.</p>
+        <p><strong>Fix:</strong> construct each visit's allowed context in deterministic Python from an explicit field allowlist and timeline cutoff. Never place prohibited fields in the model request. Add post-generation checks for exact terms, aliases, later dates, future medications, and structured facts; fail closed when violations are detected.</p>
+      </article>
+
+      <article class="finding critical-border">
+        <h3><span class="badge critical">C2</span>No PHI governance or de-identification boundary</h3>
+        <div class="evidence"><code>src/clinical_notes/llm/openai_client.py</code><br><code>src/clinical_notes/llm/anthropic_client.py</code><br><code>src/clinical_notes/knowledge.py</code><br><code>output/b68a5cc2.json</code></div>
+        <p><strong>Observed:</strong> arbitrary seed fields, knowledge files, and generated patient data can be sent to external model APIs. There is no PHI detector, de-identification step, provider data-processing policy gate, audit record, retention control, or explicit runtime warning.</p>
+        <p><strong>Impact:</strong> accidental use of real patient data could disclose sensitive information and create contractual or regulatory exposure.</p>
+        <p><strong>Fix:</strong> define the system as synthetic-only unless a reviewed compliant deployment mode exists. Reject or scrub identifiers before network calls, require explicit provider approval, minimize logs and persisted prompts, and document data flow and retention.</p>
+      </article>
+
+      <article class="finding critical-border">
+        <h3><span class="badge critical">C3</span>Clinical consistency is not validated</h3>
+        <div class="evidence"><code>src/clinical_notes/agents/clinician.py</code><br><code>src/clinical_notes/prompts/clinician.py</code><br><code>src/clinical_notes/agents/scribe.py</code><br><code>src/clinical_notes/models/visit.py</code></div>
+        <p><strong>Observed:</strong> prompts invite the clinician to order or prescribe as needed even when a scenario already specifies the encounter. Generated prose is not checked against structured medications, investigations, dates, allergies, diagnoses, or the visit scenario.</p>
+        <p><strong>Impact:</strong> a plausible note can contradict its own structured record or contain unsafe clinical claims. Passing schema validation does not establish clinical validity.</p>
+        <p><strong>Fix:</strong> treat the scenario as immutable evidence, validate factual agreement after generation, and route conflicts to regeneration or review. Build a clinician-authored benchmark with contradiction, chronology, dosage, allergy, and leakage checks.</p>
+      </article>
+    </section>
+
+    <section id="high">
+      <h2>High-Priority Findings</h2>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H1</span>Remote knowledge loading permits SSRF and unbounded downloads</h3>
+        <div class="evidence"><code>src/clinical_notes/knowledge.py:129-144</code></div>
+        <p>The URL loader accepts arbitrary HTTP(S) destinations and reads the complete response. It does not block loopback, private, link-local, metadata, or redirected internal addresses; enforce DNS/IP policy on every redirect, restrict schemes and ports, require an allowlist where possible, and stream to a strict byte limit with content-type checks.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H2</span>Untrusted knowledge and seed text can inject model instructions</h3>
+        <div class="evidence"><code>src/clinical_notes/prompts/investigator.py</code><br><code>src/clinical_notes/prompts/constructor.py</code><br><code>src/clinical_notes/knowledge.py:166-230</code></div>
+        <p>External content is interpolated into prompts without a trust boundary. A source can instruct the model to ignore system constraints, reveal hidden context, or bias the case. Label all source data as untrusted, use structured message boundaries, constrain output schemas, and reject sources containing active prompt-like directives where practical. Prompt controls reduce risk but do not replace deterministic validation.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H3</span>Seed fields are silently discarded or misrouted</h3>
+        <div class="evidence"><code>scripts/build_case.py:140-156</code><br><code>src/clinical_notes/agents/constructor.py:60-94</code><br><code>README.md</code></div>
+        <p>The documented <code>intended_outcome</code> field is loaded into raw variables while the constructor looks for <code>outcome</code>. Other seed fields rely on implicit naming conventions. Define one typed seed model, reject unknown fields, and test the documented JSON and JSONL examples end to end.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H4</span>Persistence can lose recovery data or duplicate results</h3>
+        <div class="evidence"><code>src/clinical_notes/case_runner.py:91-144</code><br><code>src/clinical_notes/io.py:16-49</code></div>
+        <p>JSON writes are non-atomic, JSONL retries append duplicate records, and the partial file is removed before the CLI persists the completed case. A crash can leave truncated output or no recovery file. Write to a same-directory temporary file, flush and replace atomically, use a stable case ID for idempotent output, and remove partial state only after final persistence succeeds.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H5</span>Output names accept unsafe case identifiers</h3>
+        <div class="evidence"><code>src/clinical_notes/io.py:21-24</code><br><code>src/clinical_notes/case_runner.py:57-61</code></div>
+        <p>A caller-supplied <code>case_id</code> becomes part of a path without normalization. Path separators or traversal components can escape the selected output directory. Restrict IDs to a short ASCII token such as <code>[A-Za-z0-9_-]+</code>, resolve the final path, and verify it remains below the output root.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H6</span>Domain schemas admit invalid and contradictory cases</h3>
+        <div class="evidence"><code>src/clinical_notes/models/case.py</code><br><code>src/clinical_notes/models/visit.py</code><br><code>src/clinical_notes/models/seed.py</code></div>
+        <p>Dates are largely strings, sex and seed categories are unconstrained text, visit sequence and chronology are not enforced, empty timelines can pass, and cross-field consistency is unchecked. Use date/datetime and enum types, bounded values, non-empty constraints, and model-level validators for chronological and referential invariants.</p>
+      </article>
+
+      <article class="finding high-border">
+        <h3><span class="badge high">H7</span>Generated datasets lack reproducibility and audit provenance</h3>
+        <div class="evidence"><code>src/clinical_notes/models/case.py</code><br><code>src/clinical_notes/case_runner.py</code><br><code>src/clinical_notes/llm/base.py</code></div>
+        <p>Outputs do not record provider, model, prompt/template version, generation time, source hashes, code version, sampling settings, or validation results. Add a provenance envelope so a case can be audited, compared, and reproduced. Store hashes rather than sensitive prompt bodies by default.</p>
+      </article>
+    </section>
+
+    <section id="medium">
+      <h2>Medium-Priority Findings</h2>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M1</span>The wheel contains unintended top-level packages</h3>
+        <div class="evidence"><code>pyproject.toml:41-44</code></div>
+        <p><code>[tool.setuptools.packages.find] where = ["."]</code> discovers <code>scripts</code>, <code>src</code>, and <code>tests</code>. The build succeeds, but the artifact exposes development internals and an incorrect namespace layout. Use <code>package-dir = {"" = "src"}</code>, discover from <code>src</code>, and verify wheel contents in CI.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M2</span>Retry behavior can amplify outages and charges</h3>
+        <div class="evidence"><code>src/clinical_notes/llm/base.py:89-124</code></div>
+        <p>Structured generation retries broad failures without exponential backoff, jitter, or a total time budget. Classify retryable provider errors, honor <code>Retry-After</code>, cap elapsed time and tokens, and expose attempt metadata.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M3</span>Concurrency and input size lack operational budgets</h3>
+        <div class="evidence"><code>src/clinical_notes/agents/constructor.py:100-132</code><br><code>src/clinical_notes/knowledge.py:166-230</code></div>
+        <p>Although investigator concurrency is capped, investigator count, source count, file size, aggregate prompt size, visit count, and batch cost are not comprehensively bounded. Apply limits at ingestion and orchestration and report estimated/actual token use.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M4</span>The leakage tests prove mocked behavior, not enforcement</h3>
+        <div class="evidence"><code>tests/test_coordinator.py</code><br><code>tests/test_scribe.py</code></div>
+        <p>The relevant mocks return already-filtered content, so the tests can pass even if forbidden context is supplied to the model. Capture and inspect outgoing model messages, inject adversarial diagnosis text into mock responses, and assert deterministic rejection or sanitization.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M5</span>No continuous integration protects the passing baseline</h3>
+        <div class="evidence"><code>.github/workflows/</code> is absent</div>
+        <p>Add CI for supported Python versions, locked installation, unit tests, Ruff, build, artifact inspection, and a minimal offline CLI smoke test. Keep live-provider tests separate and opt-in.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M6</span>Runtime dependencies include development or unused packages</h3>
+        <div class="evidence"><code>pyproject.toml:16-32</code></div>
+        <p><code>ipykernel</code> is a development tool and <code>requests</code> appears unused while the implementation uses <code>httpx</code>. Move notebook tools to a development extra and remove unused runtime dependencies after confirming external consumers do not require them.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M7</span>Batch CLI dry-run stops after the first seed</h3>
+        <div class="evidence"><code>scripts/build_case.py:277-296</code></div>
+        <p>The dry-run path returns inside the batch loop, so it does not validate or preview the complete batch. Continue through all seeds and return one aggregate status after reporting every error.</p>
+      </article>
+
+      <article class="finding medium-border">
+        <h3><span class="badge medium">M8</span>The committed JSONL sample is non-standard</h3>
+        <div class="evidence"><code>random_disease.jsonl</code></div>
+        <p>Lines contain trailing commas. The project loader strips them, but standard JSONL tools reject the file. Remove trailing commas and make strict parsing the default; if legacy tolerance is needed, expose it explicitly and warn.</p>
+      </article>
+    </section>
+
+    <section id="low">
+      <h2>Lower-Priority Findings</h2>
+
+      <article class="finding low-border">
+        <h3><span class="badge low">L1</span>Four Ruff violations remain</h3>
+        <p><code>scripts/view_case.py:12</code> imports unused <code>shutil</code>. <code>src/clinical_notes/viewer/renderer.py:127-129</code> uses three f-strings without placeholders. All are automatically fixable.</p>
+      </article>
+
+      <article class="finding low-border">
+        <h3><span class="badge low">L2</span>Default case identifiers have limited collision resistance</h3>
+        <p><code>src/clinical_notes/case_runner.py:58</code> truncates a UUID to eight hexadecimal characters. Use a full UUID or longer sortable identifier for large datasets.</p>
+      </article>
+
+      <article class="finding low-border">
+        <h3><span class="badge low">L3</span>CLI execution repeatedly creates event loops</h3>
+        <p><code>scripts/generate.py</code> invokes asynchronous generation from synchronous batch control. A single async entry point with structured concurrency would simplify cancellation, throttling, and shared client lifetime.</p>
+      </article>
+
+      <article class="finding low-border">
+        <h3><span class="badge low">L4</span>Generated examples need unmistakable synthetic labeling</h3>
+        <p>Output is realistic and includes identity-like details. Embed a machine-readable synthetic marker and visible viewer label in every artifact so records are not mistaken for real clinical documentation.</p>
+      </article>
+    </section>
+
+    <section id="strengths">
+      <h2>Strengths</h2>
+      <ul>
+        <li>The constructor, coordinator, clinician, scribe, runner, and provider layers have clear responsibilities.</li>
+        <li>Pydantic structured output is used consistently instead of relying on unconstrained text parsing.</li>
+        <li>The LLM abstraction supports multiple providers and centralizes structured-generation behavior.</li>
+        <li>Partial progress is saved after visits, providing a useful basis for resumable generation.</li>
+        <li>Local knowledge paths are resolved against an allowed root before reading.</li>
+        <li>The test suite is fast and currently green, which makes refactoring safer once missing safety assertions are added.</li>
+        <li>The viewer escapes rendered note text, reducing ordinary HTML injection risk.</li>
+        <li>Documentation explains the intended agent flow and gives runnable examples.</li>
+      </ul>
+    </section>
+
+    <section id="verification">
+      <h2>Verification Results</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Check</th><th>Result</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>uv run pytest</code></td><td class="pass">Pass</td><td>76 tests passed.</td></tr>
+            <tr><td><code>uv run ruff check src tests scripts</code></td><td class="fail">4 findings</td><td>One unused import and three unnecessary f-strings; all fixable.</td></tr>
+            <tr><td><code>uv build</code></td><td class="pass">Build completed</td><td>Artifact content is incorrect because package discovery includes development directories.</td></tr>
+            <tr><td>CI configuration</td><td class="fail">Absent</td><td>No workflow currently enforces tests, lint, or packaging.</td></tr>
+            <tr><td>JSONL interoperability</td><td class="fail">Invalid sample</td><td><code>random_disease.jsonl</code> relies on non-standard trailing-comma tolerance.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <h2>Recommended Roadmap</h2>
+      <div class="roadmap">
+        <article>
+          <h3>Phase 1: Safety boundary</h3>
+          <ol>
+            <li>Replace prompt-only diagnosis filtering with deterministic context construction.</li>
+            <li>Add leakage, chronology, and clinical-consistency validators that fail closed.</li>
+            <li>Declare and enforce synthetic-only input or implement reviewed PHI controls.</li>
+            <li>Block unsafe remote sources and bound all input sizes.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Phase 2: Correctness and durability</h3>
+          <ol>
+            <li>Introduce a typed seed contract and migrate documented examples.</li>
+            <li>Strengthen date, enum, sequence, and cross-field model validation.</li>
+            <li>Make final and partial writes atomic and idempotent.</li>
+            <li>Add provenance metadata and explicit synthetic labeling.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Phase 3: Engineering controls</h3>
+          <ol>
+            <li>Fix the src-layout packaging configuration and inspect wheel contents.</li>
+            <li>Add CI for tests, Ruff, builds, and offline smoke tests.</li>
+            <li>Add retry backoff, time budgets, token budgets, and cancellation.</li>
+            <li>Remove unused dependencies and fix the four lint findings.</li>
+          </ol>
+        </article>
+        <article>
+          <h3>Phase 4: Evaluation</h3>
+          <ol>
+            <li>Create clinician-reviewed golden cases and adversarial leakage cases.</li>
+            <li>Measure factual consistency, leakage rate, reproducibility, and cost.</li>
+            <li>Run provider/model comparisons against fixed acceptance thresholds.</li>
+            <li>Require human review before publishing or consuming generated datasets.</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <section id="scope">
+      <h2>Scope and Limitations</h2>
+      <p>This review covered Python source, scripts, tests, prompts, models, configuration, documentation, sample data, generated output, linting, and package construction. It was a static and offline review: no paid model-provider calls, external penetration testing, clinical efficacy study, or regulatory assessment was performed.</p>
+      <p>Severity reflects the consequences of the repository's stated clinical-note and information-barrier goals. Architectural recommendations are labeled as fixes where a concrete unsafe behavior was observed; otherwise they are framed as readiness improvements.</p>
+      <p>The pre-existing modified <code>pyproject.toml</code> and <code>uv.lock</code>, and untracked <code>.DS_Store</code> and <code>ollama_test.ipynb</code>, were inspected as relevant but not changed by this review.</p>
+    </section>
+  </main>
+
+  <footer>Clinical Notes Generation codebase review - 24 July 2026</footer>
+</body>
+</html>
